@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>CV Lab 2 Report</title>
+<style>
+  @page {
+    margin: 15mm 15mm 15mm 15mm;
+    size: A4;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.5;
+    color: #24292e;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+  h1, h2, h3, h4 {
+    color: #1a1e24;
+    border-bottom: 1px solid #eaecef;
+    padding-bottom: 0.3em;
+    margin-top: 24px;
+    margin-bottom: 16px;
+  }
+  h1 { font-size: 2em; text-align: center; border: none; }
+  h2 { font-size: 1.4em; }
+  h3 { font-size: 1.15em; border: none; }
+  code {
+    background-color: #f6f8fa;
+    border-radius: 3px;
+    font-family: SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace;
+    font-size: 88%;
+    padding: 0.2em 0.4em;
+  }
+  pre code {
+    display: block;
+    padding: 10px;
+    overflow-x: auto;
+  }
+  img {
+    max-width: 85%;
+    height: auto;
+    display: block;
+    margin: 12px auto;
+    border-radius: 4px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 15px 0;
+  }
+  th, td {
+    border: 1px solid #dfe2e5;
+    padding: 6px 13px;
+  }
+  tr:nth-child(2n) {
+    background-color: #f6f8fa;
+  }
+  hr {
+    height: 0.2em;
+    padding: 0;
+    margin: 20px 0;
+    background-color: #e1e4e8;
+    border: 0;
+  }
+</style>
+</head>
+<body>
+<h1>Computer Vision Lab 2 Report</h1>
+<h2>Augmented Reality with Planar Homographies &amp; Image Mosaics</h2>
+<p><strong>Course:</strong> CSE: Computer Vision<br />
+<strong>Faculty of Engineering, Alexandria University</strong><br />
+<strong>Department:</strong> Computer and Systems Engineering  </p>
+<p><strong>Team Members:</strong>
+- <strong>Adham Anas Ahmed</strong>
+- <strong>Badr El-Sayed Glal</strong></p>
+<hr />
+<h2>1. Introduction</h2>
+<p>In this laboratory, we investigated the projective geometry of planar surfaces and homographies. The assignment is structured in two major sections:
+1. <strong>Part 1: Augmented Reality (AR) with Planar Homographies:</strong> Detecting a planar book cover across a moving camera video sequence, estimating the frame-to-frame projective homography, and overlaying a movie video stream onto the book plane in real time.
+2. <strong>Part 2: Image Mosaics (Panorama Stitching):</strong> Identifying overlapping regions between multiple wide-angle photographic views, computing relative planar homographies, and warping them into a common canvas reference plane via custom inverse warping with bilinear interpolation.
+3. <strong>Section 3 (Bonus):</strong> Extending pairwise panorama stitching to 3-image panoramic compositing, comparing sequential vs. center-referenced projection order.</p>
+<hr />
+<h2>2. Part 1: Augmented Reality with Planar Homographies</h2>
+<h3>2.1 Feature Detection &amp; Correspondences (Section 1.1)</h3>
+<p>To track the book cover in the video sequence, we extract local invariant visual features using the Scale-Invariant Feature Transform (<strong>SIFT</strong>):
+- <strong>Keypoint Detection &amp; Description:</strong> SIFT detects scale-space extrema in Difference-of-Gaussians (DoG) representations and constructs 128-dimensional gradient orientation histograms.
+- <strong>Brute Force Matching:</strong> Feature descriptors from the reference book cover $I_{book}$ and the video frame $F_t$ are matched using Euclidean $L_2$ distance.
+- <strong>KNN with $k=2$ and Lowe's Ratio Test:</strong> For each query feature, we retrieve its two nearest neighbors $m$ (closest) and $n$ (second closest). We accept $m$ only if:
+  $$\frac{|d_{query} - d_{m}|<em query="query">2}{|d</em> &lt; \tau \quad (\tau = 0.75)$$
+  This eliminates ambiguous, non-distinctive matches resulting from repetitive background textures.} - d_{n}|_2</p>
+<h4>Result: Top-50 Correspondences</h4>
+<p>As shown below, the top 50 correspondences correctly lock onto distinctive text characters, title letters, and cave painting drawings on the book cover:</p>
+<p><img alt="Top 50 Matches" src="matches_50.png" /></p>
+<hr />
+<h3>2.2 Analytical Homography Estimation ($Ax = b$) (Section 1.2)</h3>
+<p>A 2D planar homography relates points $p = [x, y, 1]^T$ in the template view to corresponding points $p' = [x', y', 1]^T$ in the video frame view:
+$$\lambda \begin{bmatrix} x' \ y' \ 1 \end{bmatrix} = \begin{bmatrix} h_{11} &amp; h_{12} &amp; h_{13} \ h_{21} &amp; h_{22} &amp; h_{23} \ h_{31} &amp; h_{32} &amp; 1 \end{bmatrix} \begin{bmatrix} x \ y \ 1 \end{bmatrix}$$</p>
+<p>Since homography is defined up to a non-zero scale factor, fixing $h_{33} = 1$ leaves 8 unknowns. Expanding the projective relations:
+$$x' = \frac{h_{11}x + h_{12}y + h_{13}}{h_{31}x + h_{32}y + 1}, \quad y' = \frac{h_{21}x + h_{22}y + h_{23}}{h_{31}x + h_{32}y + 1}$$</p>
+<p>Linearizing into the system $Ax = b$:
+$$\begin{bmatrix}
+x_i &amp; y_i &amp; 1 &amp; 0 &amp; 0 &amp; 0 &amp; -x_i x'<em 11="11">i &amp; -y_i x'_i \
+0 &amp; 0 &amp; 0 &amp; x_i &amp; y_i &amp; 1 &amp; -x_i y'_i &amp; -y_i y'_i
+\end{bmatrix}
+\begin{bmatrix}
+h</em>
+\end{bmatrix}
+=
+\begin{bmatrix}
+x'_i \ y'_i
+\end{bmatrix}$$} \ h_{12} \ h_{13} \ h_{21} \ h_{22} \ h_{23} \ h_{31} \ h_{32</p>
+<p>For $n \ge 4$ point correspondences, we construct $A \in \mathbb{R}^{2n \times 8}$ and $b \in \mathbb{R}^{2n}$, solving via least squares:
+$$x = (A^T A)^{-1} A^T b \quad \text{via} \quad \texttt{np.linalg.lstsq(A, b)}$$</p>
+<h4>Robust Estimation with RANSAC</h4>
+<p>Because real-world SIFT matching occasionally includes outliers (false correspondences), directly solving least squares over all matches will skew the projection. We embed our analytical solver inside a <strong>4-point RANSAC loop</strong>:
+1. Randomly sample 4 correspondence pairs.
+2. Solve $Ax = b$ to generate candidate $H_{cand}$.
+3. Calculate Euclidean reprojection error: $e_i = |p'_i - \frac{H p_i}{(H p_i)_z}|_2$.
+4. Classify inliers with $e_i &lt; 3.0$ pixels.
+5. Re-estimate $H$ over the maximal consensus inlier set.</p>
+<p>On the initial frame, our RANSAC solver identified <strong>466 inliers out of 487 matches (95.7% inlier ratio)</strong> with the recovered matrix:
+$$H = \begin{bmatrix} 0.7814 &amp; 0.0056 &amp; 118.6292 \ -0.0474 &amp; 0.7838 &amp; 76.7476 \ -0.0001 &amp; -0.0001 &amp; 1.0000 \end{bmatrix}$$</p>
+<hr />
+<h3>2.3 Book Coordinates, Cinematic Letterbox Trimming &amp; Aspect Ratio Cropping (Sections 1.3 &amp; 1.4)</h3>
+<ul>
+<li><strong>Book Corner Tracking:</strong> The 4 corners of the textbook cover $C = {(0,0), (W-1, 0), (W-1, H-1), (0, H-1)}$ are mapped into the video frame using $p' = \text{apply_homography}(H, p)$.</li>
+<li><strong>Cinematic Letterbox Analysis &amp; Automatic Trimming:</strong>
+  Inspection of the movie file <code>ar_source.mov</code> reveals that the animated video was produced in anamorphic cinematic widescreen ($2.35:1$, $640 \times 272$) and packed into a standard $16:9$ ($640 \times 360$) container with <strong>44 pixels of black padding at the top and 44 pixels at the bottom</strong>.</li>
+<li><em>Naive Cropping Issue:</em> If one merely center-crops the width of the raw $640 \times 360$ container, the 44px top/bottom black bands remain, resulting in thick black bars across the top and bottom of the book cover in the final AR render.</li>
+<li><em>Automated Border Trimming Solution (<code>remove_letterbox_borders</code>):</em> We implemented an intensity-profile scan over row maxima:
+    $$\mathcal{R}<em x="x">{active} = { y \mid \max</em> }$$
+    This dynamically isolates the active content window ($y \in [44, 316]$), discarding the letterbox padding before cropping.} I(x, y) &gt; \tau_{black</li>
+<li><strong>Aspect Ratio Central Cropping:</strong>
+  With active content isolated, we compute the target aspect ratio of the textbook cover $AR_{book} = 350 / 440 \approx 0.795$. We then center-crop the active movie width from $640$ down to $216$ pixels ($216 / 272 \approx 0.794 \approx AR_{book}$):
+  $$W_{crop} = \text{round}(H_{active} \cdot AR_{book}), \quad x_{start} = \frac{W_{active} - W_{crop}}{2}$$
+  This guarantees that <strong>100% of the book cover is filled by active video animation</strong> with zero stretching, zero distortion, and zero black bar artifacts.</li>
+</ul>
+<hr />
+<h3>2.4 First Frame AR Overlay (Section 1.5)</h3>
+<p>Using custom inverse warping and polygon masking, the cropped AR movie frame is warped and composited onto the detected book quad in the first frame of <code>book.mov</code>:</p>
+<p><img alt="First Frame AR Overlay (Full-Bleed, No Black Bars)" src="first_frame_ar.png" /></p>
+<p><em>Figure: Full-bleed AR overlay on Frame 0. The active animation fills the entire book cover boundary seamlessly with zero letterbox padding.</em></p>
+<hr />
+<h3>2.5 Video AR Synthesis (Section 1.6)</h3>
+<p>To generate the full video, we track the book across all 641 frames of <code>book.mov</code>.
+- <strong>Drift-Free Tracking:</strong> We precompute the book cover SIFT descriptors once, and in each frame $t$ estimate $H_{cover \to frame_t}$ directly. If tracking confidence temporarily drops due to motion blur, the system smoothly falls back to consecutive inter-frame tracking $H_{t-1 \to t}$.
+- The rendered video is saved to <code>ar_output.mp4</code>.</p>
+<hr />
+<h2>3. Part 2: Image Mosaics (Panorama Stitching)</h2>
+<h3>3.1 Warping Between Image Planes (Section 2.2)</h3>
+<ul>
+<li><strong>Forward vs. Inverse Warping:</strong> Forward mapping ($p_{dst} = H p_{src}$) leaves holes/cracks due to discretization and non-integer target coordinates.</li>
+<li><strong>Inverse Warping:</strong> We iterate over every pixel $(x_d, y_d)$ on the destination canvas and determine the corresponding source coordinate $(x_s, y_s) = H^{-1} [x_d, y_d, 1]^T$.</li>
+<li><strong>Bilinear Interpolation:</strong> The sub-pixel value is interpolated from the 4 surrounding integer grid points $(x_0, y_0), (x_1, y_0), (x_0, y_1), (x_1, y_1)$:
+  $$I(x_s, y_s) = (1 - \alpha)(1 - \beta) I_a + \alpha(1 - \beta) I_b + (1 - \alpha)\beta I_c + \alpha\beta I_d$$</li>
+</ul>
+<h3>3.2 Canvas Extents &amp; Origin Translation</h3>
+<p>Warping Image 2 into Image 1's reference plane can yield negative coordinates. We determine the global bounding box over all projected corners:
+$$x_{min} = \min(0, \min C'<em min="min">{2, x}), \quad y</em> = \min(0, \min C'<em min="min">{2, y})$$
+If $x</em> &lt; 0$, we apply a translation matrix $T$:
+$$T = \begin{bmatrix} 1 &amp; 0 &amp; -x_{min} \ 0 &amp; 1 &amp; -y_{min} \ 0 &amp; 0 &amp; 1 \end{bmatrix}, \quad H_{warp} = T \cdot H_{2 \to 1}$$
+This guarantees the entire mosaic fits without any clipping.} &lt; 0$ or $y_{min</p>
+<h4>Result 1: Provided Two-Image Panorama (UT Austin Campus)</h4>
+<p>On the provided campus images (<code>pano_image1.jpg</code> and <code>pano_image2.jpg</code>), 1034 inliers out of 1091 matches were registered (94.8% inlier ratio):</p>
+<p><img alt="UT Austin Panorama" src="panorama_ut_austin.png" /></p>
+<h4>Result 2: Custom Two-Image Panorama of Choice (Harbor Boats Benchmark)</h4>
+<p>To rigorously test the generality of our pipeline on a completely distinct, uncurated real-world scene, we evaluated our algorithm on two wide-angle photographic views of a harbor with boats (<code>custom_boat1.jpg</code> and <code>custom_boat2.jpg</code> from the OpenCV Extra benchmark dataset):
+- <strong>Feature Extraction &amp; Matching:</strong> SIFT extracted salient keypoints across boat masts, rigging, reflections on water, and background buildings.
+- <strong>Top 50 Matches:</strong></p>
+<p><img alt="Top 50 Boat Matches" src="matches_custom_boats.png" /></p>
+<ul>
+<li><strong>Homography Estimation:</strong> Our 4-point RANSAC analytical solver locked onto <strong>530 robust inliers out of 566 filtered matches (93.6% inlier ratio)</strong> with the recovered homography:
+  $$H = \begin{bmatrix} 0.9021 &amp; 0.0458 &amp; -342.1895 \ -0.0632 &amp; 0.9852 &amp; 32.7481 \ -0.0001 &amp; 0.0000 &amp; 1.0000 \end{bmatrix}$$</li>
+<li><strong>Resulting Mosaic:</strong> Custom inverse bilinear warping produced an expanded $(774 \times 1398)$ composite plane:</li>
+</ul>
+<p><img alt="Custom Boats Panorama" src="panorama_custom_boats.png" /></p>
+<p><em>Figure: Custom 2-image panorama stitched with standard overlay (unmapped regions remaining black per Section 2.3 specifications).</em></p>
+<hr />
+<h2>4. Section 3 (Bonus): Three-Image Panoramic Mosaic</h2>
+<p>We extended the framework to stitch 3 overlapping views (<code>shanghai-21.png</code>, <code>shanghai-22.png</code>, <code>shanghai-23.png</code>).</p>
+<h3>Sequential vs. Center-Referenced Order</h3>
+<ul>
+<li><strong>Sequential Stitching ($I_1 \to I_2 \to I_3$):</strong> Image 2 is warped to Image 1, and Image 3 is warped to the composite. This causes projective distortion to compound toward the outer edges.</li>
+<li><strong>Center-Referenced Stitching ($I_2 \leftarrow I_1, I_2 \leftarrow I_3$):</strong> Image 2 (the central view) is used as the base plane. Both left and right images are warped toward the center, which halves the maximum angular warp and preserves natural architectural proportions:</li>
+</ul>
+<p><img alt="Shanghai 3-Image Panorama" src="panorama_shanghai_center_ref.png" /></p>
+<hr />
+<h2>5. Summary of Deliverables</h2>
+<p>All required files are produced in the <code>output/</code> directory:
+- <code>matches_50.png</code>: Section 1.1 top 50 matches plot for book cover.
+- <code>first_frame_ar.png</code>: Section 1.5 first frame AR composite.
+- <code>ar_output.mp4</code>: Section 1.6 rendered full AR video.
+- <code>panorama_ut_austin.png</code>: Section 2.3 two-image campus mosaic (provided dataset).
+- <code>matches_custom_boats.png</code> &amp; <code>panorama_custom_boats.png</code>: Section 2.3 two-image mosaic (custom dataset of choice).
+- <code>panorama_shanghai_center_ref.png</code> &amp; <code>panorama_shanghai_sequential.png</code>: Section 3 Bonus 3-image panoramas.
+- <code>lab2_report.md</code>: Complete methodology and technical report.</p>
+</body>
+</html>

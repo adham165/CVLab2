@@ -27,6 +27,7 @@ CVLab2/
 │   └── test_panorama.py    # Unit tests: canvas computation, 2-image stitch, 3-image stitch
 ├── main_ar.py              # CLI Runner for Part 1 (AR Application)
 ├── main_panorama.py        # CLI Runner for Part 2 & Bonus (Image Mosaics)
+├── Assignment_2_Walkthrough.ipynb # Interactive Jupyter Notebook with all outputs & plots
 └── README.md
 ```
 

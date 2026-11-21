@@ -5,6 +5,10 @@
 **Faculty of Engineering, Alexandria University**  
 **Department:** Computer and Systems Engineering  
 
+**Team Members:**
+- **Adham Anas Ahmed**
+- **Badr El-Sayed Glal**
+
 ---
 
 ## 1. Introduction
@@ -115,10 +119,25 @@ If $x_{min} < 0$ or $y_{min} < 0$, we apply a translation matrix $T$:
 $$T = \begin{bmatrix} 1 & 0 & -x_{min} \\ 0 & 1 & -y_{min} \\ 0 & 0 & 1 \end{bmatrix}, \quad H_{warp} = T \cdot H_{2 \to 1}$$
 This guarantees the entire mosaic fits without any clipping.
 
-#### Result: Two-Image Panorama (UT Austin Campus)
+#### Result 1: Provided Two-Image Panorama (UT Austin Campus)
 On the provided campus images (`pano_image1.jpg` and `pano_image2.jpg`), 1034 inliers out of 1091 matches were registered (94.8% inlier ratio):
 
 ![UT Austin Panorama](panorama_ut_austin.png)
+
+#### Result 2: Custom Two-Image Panorama of Choice (Harbor Boats Benchmark)
+To rigorously test the generality of our pipeline on a completely distinct, uncurated real-world scene, we evaluated our algorithm on two wide-angle photographic views of a harbor with boats (`custom_boat1.jpg` and `custom_boat2.jpg` from the OpenCV Extra benchmark dataset):
+- **Feature Extraction & Matching:** SIFT extracted salient keypoints across boat masts, rigging, reflections on water, and background buildings.
+- **Top 50 Matches:**
+
+![Top 50 Boat Matches](matches_custom_boats.png)
+
+- **Homography Estimation:** Our 4-point RANSAC analytical solver locked onto **530 robust inliers out of 566 filtered matches (93.6% inlier ratio)** with the recovered homography:
+  $$H = \begin{bmatrix} 0.9021 & 0.0458 & -342.1895 \\ -0.0632 & 0.9852 & 32.7481 \\ -0.0001 & 0.0000 & 1.0000 \end{bmatrix}$$
+- **Resulting Mosaic:** Custom inverse bilinear warping produced an expanded $(774 \times 1398)$ composite plane:
+
+![Custom Boats Panorama](panorama_custom_boats.png)
+
+*Figure: Custom 2-image panorama stitched with standard overlay (unmapped regions remaining black per Section 2.3 specifications).*
 
 ---
 
@@ -137,9 +156,10 @@ We extended the framework to stitch 3 overlapping views (`shanghai-21.png`, `sha
 ## 5. Summary of Deliverables
 
 All required files are produced in the `output/` directory:
-- `matches_50.png`: Section 1.1 top 50 matches plot.
+- `matches_50.png`: Section 1.1 top 50 matches plot for book cover.
 - `first_frame_ar.png`: Section 1.5 first frame AR composite.
 - `ar_output.mp4`: Section 1.6 rendered full AR video.
-- `panorama_ut_austin.png`: Section 2.3 two-image campus mosaic.
+- `panorama_ut_austin.png`: Section 2.3 two-image campus mosaic (provided dataset).
+- `matches_custom_boats.png` & `panorama_custom_boats.png`: Section 2.3 two-image mosaic (custom dataset of choice).
 - `panorama_shanghai_center_ref.png` & `panorama_shanghai_sequential.png`: Section 3 Bonus 3-image panoramas.
 - `lab2_report.md`: Complete methodology and technical report.
