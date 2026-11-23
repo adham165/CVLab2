@@ -51,21 +51,16 @@ def get_book_corners_in_frame(
     return apply_homography(H, template_corners)
 
 
-def remove_letterbox_borders(
+def detect_letterbox_bbox(
     frame: np.ndarray,
-    black_threshold: int = 15
-) -> np.ndarray:
+    black_threshold: int = 15,
+    min_content_ratio: float = 0.5
+) -> Optional[Tuple[int, int, int, int]]:
     """
-    Automatically detects and trims cinematic letterbox black bars
-    from the top/bottom or left/right borders of video frames.
-
-    Args:
-        frame: Input video frame (H, W, C) or (H, W).
-        black_threshold: Pixel intensity threshold below which a row/col is considered black.
-
-    Returns:
-        cropped: Frame with letterbox padding removed.
+    Detects stable (y_min, y_max, x_min, x_max) bounding box for active video content.
+    Returns None if the frame is dark or has no clear letterbox.
     """
+    h_orig, w_orig = frame.shape[:2]
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY) if frame.ndim == 3 else frame
     row_max = np.max(gray, axis=1)
     col_max = np.max(gray, axis=0)
@@ -74,18 +69,48 @@ def remove_letterbox_borders(
     valid_cols = np.where(col_max > black_threshold)[0]
 
     if len(valid_rows) == 0 or len(valid_cols) == 0:
+        return None
+
+    y_min, y_max = int(valid_rows[0]), int(valid_rows[-1] + 1)
+    x_min, x_max = int(valid_cols[0]), int(valid_cols[-1] + 1)
+
+    if (y_max - y_min) < min_content_ratio * h_orig or (x_max - x_min) < min_content_ratio * w_orig:
+        return None
+
+    return (y_min, y_max, x_min, x_max)
+
+
+def remove_letterbox_borders(
+    frame: np.ndarray,
+    black_threshold: int = 15,
+    min_content_ratio: float = 0.5
+) -> np.ndarray:
+    """
+    Automatically detects and trims cinematic letterbox black bars
+    from the top/bottom or left/right borders of video frames.
+    Safely rejects dark/black frames to avoid trimming down to compression noise.
+
+    Args:
+        frame: Input video frame (H, W, C) or (H, W).
+        black_threshold: Pixel intensity threshold below which a row/col is considered black.
+        min_content_ratio: Minimum fraction of dimension required to consider active content valid.
+
+    Returns:
+        cropped: Frame with letterbox padding removed.
+    """
+    bbox = detect_letterbox_bbox(frame, black_threshold=black_threshold, min_content_ratio=min_content_ratio)
+    if bbox is None:
         return frame
 
-    y_min, y_max = valid_rows[0], valid_rows[-1] + 1
-    x_min, x_max = valid_cols[0], valid_cols[-1] + 1
-
+    y_min, y_max, x_min, x_max = bbox
     return frame[y_min:y_max, x_min:x_max]
 
 
 def crop_ar_frame_central(
     frame: np.ndarray,
     target_aspect_ratio: float,
-    strip_letterbox: bool = True
+    strip_letterbox: bool = True,
+    letterbox_bbox: Optional[Tuple[int, int, int, int]] = None
 ) -> np.ndarray:
     """
     Center-crops the AR movie frame to match the target aspect ratio
@@ -96,12 +121,18 @@ def crop_ar_frame_central(
         target_aspect_ratio: Desired (target_width / target_height).
         strip_letterbox: If True, first removes black letterbox padding so active content
                          fills the entire book plane.
+        letterbox_bbox: Optional precomputed (y_min, y_max, x_min, x_max) bounding box
+                        for consistent letterbox trimming across all frames of a video.
 
     Returns:
         cropped_frame: Centrally cropped frame matching target aspect ratio.
     """
     if strip_letterbox:
-        frame = remove_letterbox_borders(frame)
+        if letterbox_bbox is not None:
+            y_min, y_max, x_min, x_max = letterbox_bbox
+            frame = frame[y_min:y_max, x_min:x_max]
+        else:
+            frame = remove_letterbox_borders(frame)
 
     h, w = frame.shape[:2]
     current_ar = w / float(h)
@@ -262,9 +293,11 @@ def overlay_ar_frame(
 
     # Scale homography if AR frame dimensions differ from book template
     # H_ar_to_cover: maps AR frame coordinates -> book cover coordinates
+    scale_x = (w_bk - 1.0) / float(w_ar - 1.0) if w_ar > 1 else 1.0
+    scale_y = (h_bk - 1.0) / float(h_ar - 1.0) if h_ar > 1 else 1.0
     S = np.array([
-        [w_bk / float(w_ar), 0.0, 0.0],
-        [0.0, h_bk / float(h_ar), 0.0],
+        [scale_x, 0.0, 0.0],
+        [0.0, scale_y, 0.0],
         [0.0, 0.0, 1.0]
     ], dtype=np.float64)
 

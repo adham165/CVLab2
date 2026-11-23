@@ -12,7 +12,7 @@ import numpy as np
 
 from src.features import get_correspondences, extract_sift_features
 from src.homography import ransac_homography, apply_homography
-from src.warp import crop_ar_frame_central, overlay_ar_frame, get_book_corners_in_frame
+from src.warp import crop_ar_frame_central, overlay_ar_frame, get_book_corners_in_frame, detect_letterbox_bbox
 
 
 def process_single_frame_ar(
@@ -120,6 +120,11 @@ def process_ar_video(
     kp_cover, desc_cover = extract_sift_features(book_cover)
     bf_matcher = cv2.BFMatcher(cv2.NORM_L2, crossCheck=False)
 
+    # Determine stable letterbox bounds from the AR source video (avoids per-frame noise in dark scenes)
+    ret_test, test_ar = cap_ar.read()
+    cap_ar.set(cv2.CAP_PROP_POS_FRAMES, 0)
+    stable_letterbox_bbox = detect_letterbox_bbox(test_ar) if ret_test and test_ar is not None else None
+
     prev_frame = None
     prev_H = None
     frame_idx = 0
@@ -143,8 +148,8 @@ def process_ar_video(
             if not ret_ar:
                 break
 
-        # Crop AR frame to book aspect ratio
-        cropped_ar = crop_ar_frame_central(frame_ar, target_ar)
+        # Crop AR frame to book aspect ratio using stable letterbox window
+        cropped_ar = crop_ar_frame_central(frame_ar, target_ar, letterbox_bbox=stable_letterbox_bbox)
 
         H_current = None
 

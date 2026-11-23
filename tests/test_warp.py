@@ -106,6 +106,21 @@ class TestWarp(unittest.TestCase):
         self.assertEqual(new_h, 1080)  # Height preserved, width cropped
         self.assertEqual(new_w, 810)
 
+    def test_dark_noisy_frame_letterbox_robustness(self):
+        """Tests that dark frames with isolated noise patches do not collapse into tiny thumbnails."""
+        dark_noisy_frame = np.zeros((360, 640, 3), dtype=np.uint8)
+        # Add a tiny noise cluster in the middle
+        dark_noisy_frame[180:194, 300:309] = 30
+
+        target_ar = 0.795
+        cropped = crop_ar_frame_central(dark_noisy_frame, target_ar)
+        h, w = cropped.shape[:2]
+
+        # Should maintain normal dimensions, NOT collapse to 14x9
+        self.assertGreater(h, 200)
+        self.assertGreater(w, 150)
+        self.assertAlmostEqual(w / float(h), target_ar, places=2)
+
 
 if __name__ == '__main__':
     unittest.main()
