@@ -104,6 +104,20 @@ To generate the full video, we track the book across all 641 frames of `book.mov
 
 ---
 
+### 2.6 Edge-Case Engineering: Robust Letterbox Window & Full-Bleed Scaling
+During multi-frame video synthesis, inspection of transition frames (frames 28–83, where the Kung Fu Panda scene fades to black) revealed an edge-case artifact:
+1. **Dynamic Letterbox Collapse on Dark Frames:** In dark frames, pixel values are near zero ($mean \approx 0.009$). Minor video compression artifacts produced an isolated cluster of 14 rows and 9 columns with intensity $\sim 20\text{--}50$. A naive per-frame dynamic letterbox scan mistook this tiny noise cluster for the active video window, collapsing the cropped frame to $11 \times 9$ pixels.
+2. **Boundary Discretization Clamping:** With $w_{ar} = 9$, inverse bilinear coordinate clamping dropped the outer $11.1\%$ of the width and $9.1\%$ of the height, exposing the underlying book cover's right spine and bottom cave drawings.
+3. **Engineering Solution:**
+   - **Stream-Level Letterbox Caching (`detect_letterbox_bbox`):** In `src/warp.py`, we determine the stable active video bounding box ($Y \in [44, 316], X \in [0, 640]$) once and enforce a minimum content ratio of $0.5$, safely ignoring dark-frame compression noise.
+   - **Exact Corner-to-Corner Scaling:** In `overlay_ar_frame`, the scaling matrix $S$ maps $(w_{bk}-1)/(w_{ar}-1)$ instead of $w_{bk}/w_{ar}$, ensuring $100\%$ full-bleed coverage without boundary drop-off.
+
+![Frame 40 Before and After Comparison](comparison_frame_40.png)
+
+*Figure: Before vs. After on Frame 40. Left: Naive per-frame letterbox trimming collapses on compression noise, leaving the right spine and bottom uncovered. Right: Stream-level letterbox caching and exact corner scaling achieve 100% full-bleed coverage (102,853 pixels).*
+
+---
+
 ## 3. Part 2: Image Mosaics (Panorama Stitching)
 
 ### 3.1 Warping Between Image Planes (Section 2.2)
